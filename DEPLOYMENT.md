@@ -1,5 +1,29 @@
 # Deployment: new Supabase project + Vercel
 
+## Pending operations and payroll upgrade
+
+Apply `supabase/migrations/202612040004_shop_operations.sql` **once, before deploying the operations update**. It adds empty operations records, private staff permissions, hashed employee sessions and protected expense records. It preserves existing finance, attendance, customer tabs and receipts; no fictional production records are inserted. The new UI requires this migration. Never re-run earlier migrations.
+
+After the migration, deploy the matching source revision to the existing coffee-shop Vercel project and refresh all POS devices. Keep Gardens unchanged. If database access is interrupted, retain the update on a `codex/` branch and keep production on the existing main revision until migration access returns.
+
+Owner setup after deployment:
+
+1. In **Time tracker**, create real employee records and invite/link their email accounts, including an employee record for the owner if the owner handles POS orders. Matching account emails link automatically. Each person signs in by email and sets their own six-digit PIN.
+2. In **Operations & payroll → Staff access**, explicitly enable transaction and/or expense permissions and choose a public display name. Permissions start disabled. PIN sessions give personal-record and assigned POS access only, even for an employee linked to an administrator account. End administrator email sign-in on shared POS devices after setup.
+3. Confirm the shop's registration-based VAT status under **Discounts** before using Senior/PWD. VAT mode treats menu prices as VAT-inclusive at 12%. Enter verified beneficiary details and eligible personal quantities. One policy applies per item; compare promotional benefits rather than stacking discounts. Management receipts do not establish BIR POS registration.
+4. Activate **Funds** when ready. Existing money remains unallocated; move opening budgets deliberately. New payments split proportionally using the finance ledger's daily weighted-average cost, including later customer collections. Supplier-cost corrections can rebalance earmarks and are logged. Opening debts with unknown costing remain unallocated. Budget deficits warn without inventing money.
+5. Set each employee's effective hourly/daily rate and standard paid hours. Approve completed attendance and manually reviewed premiums/deductions. Daily pay prorates regular minutes. Excess hours do not silently become regular wages: review them and enter the appropriate additional pay. Approved payroll is immutable and unpaid until payments are recorded. Each partial payout creates one protected wage expense.
+6. At the POS, unlock with code/PIN, explicitly Time In, open the shared business day with a cash count, and choose the on-duty barista. One person may be both cashier and barista. Different employees can work simultaneously. Later opening counts carry existing money forward; only first setup can add an initial float when no cash history exists.
+7. Use handover reports while others continue service, and a final daily close once finished. Count cash and stock, explain discrepancies/incomplete counts, and review owner alerts. Reports snapshot already-posted transactions and never post sales/expenses again or clock employees out. Correct stock separately with a reviewed adjustment. Transaction/report cutoffs use financial revisions to reject concurrent changes.
+
+Paid gift credit is issued only after recording money received, carries no expiry, supports partial redemption, and remains a liability until redeemed. Gift issuance is not product revenue; redemption deducts ingredients once without receiving cash twice. Use unpredictable unique gift codes and keep them private. Promotional vouchers can have dates, product restrictions and usage caps.
+
+The existing financial export contains finance and gift-issuance records. It is not a full database backup: operations, gift balances, payroll snapshots, staff access, private PINs, attendance and audit history require a provider-level backup. Finance replacement is blocked once protected operations have been posted. Do not restore a finance-only export over payroll or voucher records.
+
+Validated December 4, 2026: all 56 automated tests pass, along with TypeScript and the production build. Browser checks verified the sample opening count, promotional checkout, stock deduction and fund activation before the PC browser session disconnected. Payslip and closing-report PDFs were rendered and visually reviewed. The production migration has not been applied and this operations release has not been promoted to main.
+
+Local validation includes regression tests for accounting, concurrent/retried transactions, migration preservation, service-only data access, private payroll boundaries, discounts, gift balances, proportional allocation, stock projections and closing variances. Test database files run sequentially to limit memory. PDF samples are written under ignored `output/pdf/`. Live verification must use owner-supplied real records; do not seed samples in production.
+
 This application is separate from Gardens. Do not use Gardens' database, Vercel project, credentials, or production records.
 
 ## 1. Install independently

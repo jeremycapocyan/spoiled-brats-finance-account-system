@@ -14,6 +14,7 @@ export function validateState(s: FinanceState) {
   const base = emptyState();
   check(Object.keys(s).length === Object.keys(base).length && Object.keys(base).every(k => k in s), "Invalid workspace structure.");
   check(s.settings && named(s.settings.name) && finite(s.settings.targetMargin) && s.settings.targetMargin >= 0 && s.settings.targetMargin < 100 && Array.isArray(s.settings.categories) && s.settings.categories.length > 0 && s.settings.categories.length <= 100 && s.settings.categories.every(named), "Check the business settings.");
+  check(s.settings.taxStatus===undefined||["unconfirmed","non-vat","vat"].includes(s.settings.taxStatus),"Choose a valid VAT status.");
   for (const key of Object.keys(base).filter(k => k !== "settings") as Exclude<keyof FinanceState, "settings">[]) {
     check(Array.isArray(s[key]) && s[key].length <= 20000, "Invalid or oversized record collection.");
     const ids = new Set<string>();
@@ -43,7 +44,9 @@ export function validateState(s: FinanceState) {
       if (p.kind === "coffee") check(s.recipes.some(r => r.id === l.recipeId && r.productId === p.id && r.effective <= sale.date), "Choose a recipe effective on or before the sale date.");
     }
     check(sale.payments && accounts.every(a => amount(sale.payments[a])), "Enter valid payment totals.");
-    check(amount(sale.credit ?? 0) && sale.lines.reduce((n, l) => n + l.amount, 0) === accounts.reduce((n, a) => n + sale.payments[a], 0) + (sale.credit || 0), "Payments plus the customer tab amount must equal sales.");
+    check(amount(sale.credit ?? 0) && amount(sale.gift??0) && sale.lines.reduce((n, l) => n + l.amount, 0) === accounts.reduce((n, a) => n + sale.payments[a], 0) + (sale.credit || 0)+(sale.gift||0), "Payments, gift credit and the customer tab amount must equal sales.");
+    for(const l of sale.lines)check(amount(l.tax??0)&&(l.tax||0)<=l.amount,"Invalid sales tax amount.");
+    if(sale.orders){check(Array.isArray(sale.orders)&&sale.orders.length<=20000&&new Set(sale.orders.map(o=>o.id)).size===sale.orders.length,"Invalid order allocation records.");for(const o of sale.orders)check(text(o.id,100)&&[o.received,o.gift,o.credit].every(amount)&&Array.isArray(o.lines)&&o.lines.length>0&&o.lines.every(l=>products.has(l.productId)&&Number.isInteger(l.qty)&&l.qty>0&&amount(l.amount)&&amount(l.tax)&&l.tax<=l.amount)&&o.received+o.gift+o.credit===o.lines.reduce((n,l)=>n+l.amount,0),"Invalid order cost allocation.");}
   }
   const customers = new Set(s.customers.map(c=>c.id));
   for(const c of s.customers) check(named(c.name)&&text(c.phone,100)&&text(c.note)&&typeof c.archived==="boolean","Enter a customer name, optional phone and notes.");
@@ -62,6 +65,8 @@ export function validateState(s: FinanceState) {
     check(total===accounts.reduce((n,a)=>n+p.payments[a],0),"Collection payments must match the allocated amount.");
   }
   for (const e of s.expenses) check(named(e.category) && named(e.description) && amount(e.amount) && e.amount > 0 && account(e.account) && text(e.reference), "Complete the expense category, description, amount, and payment account.");
+  for(const g of s.giftIssues)check(named(g.voucherId)&&amount(g.amount)&&g.amount>0&&named(g.actorName)&&g.payments&&accounts.every(a=>amount(g.payments[a]))&&accounts.reduce((n,a)=>n+g.payments[a],0)===g.amount,"Gift credit issuance must match money received.");
+  check(s.sales.reduce((n,x)=>n+(x.gift||0),0)<=s.giftIssues.reduce((n,g)=>n+g.amount,0),"Gift redemptions exceed issued credit.");
   for (const a of s.adjustments) check(items.has(a.itemId) && finite(a.qty) && a.qty !== 0 && amount(a.value) && ["opening", "count", "waste", "complimentary"].includes(a.kind) && named(a.reason) && (a.qty > 0 || a.value === 0) && (!["waste", "complimentary"].includes(a.kind) || a.qty < 0) && (a.kind !== "opening" || a.qty > 0) && (items.get(a.itemId)?.unit !== "pc" || Number.isInteger(a.qty)), "Check stock adjustment quantity, value, and reason.");
   for (const m of s.cash) check(["opening", "contribution", "withdrawal", "transfer", "equipment"].includes(m.kind) && account(m.account) && amount(m.amount) && m.amount > 0 && named(m.note) && (m.kind !== "transfer" || (account(m.destination) && m.destination !== m.account)), "Check the cash movement and its accounts.");
   const recDates = new Set<string>();
@@ -89,7 +94,7 @@ export function ledger(s: FinanceState, asOf = "9999-12-31"): Ledger {
       let cost = 0;
       if (product.kind === "packaged") cost = use(product.stockId, l.qty, date);
       else for (const ingredient of s.recipes.find(r => r.id === l.recipeId)!.lines) cost += use(ingredient.itemId, l.qty * ingredient.qty, date);
-      result.costs.push({ date, productId: product.id, qty: l.qty, revenue: l.amount, cost });
+      result.costs.push({ date, productId: product.id, qty: l.qty, revenue: l.amount-(l.tax||0), cost });
     }
     for (const a of s.adjustments.filter(x => x.date === date && x.qty < 0).sort((a, b) => a.id.localeCompare(b.id))) result.waste.push({ date, cost: use(a.itemId, -a.qty, date), kind: a.kind });
   }
@@ -108,8 +113,9 @@ export function productStats(s: FinanceState, p: Product, stock = ledger(s).stoc
     const limits = recipe.lines.map(l => ({ qty: Math.floor(((stock[l.itemId]?.qty || 0) + 1e-6) / l.qty), name: s.items.find(i => i.id === l.itemId)?.name || "" })).sort((a, b) => a.qty - b.qty);
     capacity = limits[0]?.qty || 0; limiting = limits[0]?.name || "";
   }
-  const margin = p.price ? (p.price - cost) / p.price * 100 : 0;
-  return { ready, costKnown, cost: Math.round(cost), capacity, limiting, profit: Math.round(p.price - cost), margin, markup: cost ? (p.price - cost) / cost * 100 : null, suggested: Math.ceil(cost / (1 - p.targetMargin / 100) / 100) * 100 };
+  const netPrice=s.settings.taxStatus==="vat"?Math.round(p.price/1.12):p.price;
+  const margin = netPrice ? (netPrice - cost) / netPrice * 100 : 0;
+  return { ready, costKnown, cost: Math.round(cost), capacity, limiting,netPrice, profit: Math.round(netPrice - cost), margin, markup: cost ? (netPrice - cost) / cost * 100 : null, suggested: Math.ceil(cost / (1 - p.targetMargin / 100)*(s.settings.taxStatus==="vat"?1.12:1) / 100) * 100 };
 }
 export function planProduction(s: FinanceState, planned: Record<string, number>) {
   const stock = ledger(s).stock; const needed: Record<string, number> = {};
@@ -133,6 +139,7 @@ export function report(s: FinanceState, start: string, end: string) {
   const balances = Object.fromEntries(accounts.map(a => [a, 0])) as Record<Account, number>;
   const receipts = s.sales.filter(x => x.date <= end); for (const x of receipts) for (const a of accounts) balances[a] += x.payments[a];
   for (const p of s.customerPayments.filter(x=>x.date<=end)) for (const a of accounts) balances[a] += p.payments[a];
+  for (const g of s.giftIssues.filter(x=>x.date<=end)) for (const a of accounts) balances[a] += g.payments[a];
   for (const x of [...s.expenses.map(x => ({ ...x, total: x.amount })), ...s.purchases].filter(x => x.date <= end)) balances[x.account] -= x.total;
   for (const x of s.cash.filter(x => x.date <= end)) {
     if (["opening", "contribution"].includes(x.kind)) balances[x.account] += x.amount;
@@ -144,12 +151,13 @@ export function report(s: FinanceState, start: string, end: string) {
   const collections=s.customerPayments.filter(inside).reduce((n,p)=>n+accounts.reduce((m,a)=>m+p.payments[a],0),0);
   const receivables=customerBalances(s,end).reduce((n,c)=>n+c.balance,0),availableFunds=accounts.reduce((n,a)=>n+balances[a],0);
   const creditSales=s.sales.filter(inside).reduce((n,x)=>n+(x.credit||0),0);
-  return { start, end, revenue, cogs, gross: revenue - cogs, expenses, waste, profit: revenue - cogs - expenses - waste, purchases, equipment, funding, withdrawals, immediateReceipts, collections, creditSales, receivables, availableFunds, fundsPlusReceivables:availableFunds+receivables, netCash: immediateReceipts + collections - purchases - expenses - equipment + funding - withdrawals, balances, stock: l.stock, stockValue: Object.values(l.stock).reduce((n, x) => n + x.value, 0), sales, cups: sales.filter(x => s.products.find(p => p.id === x.productId)?.kind === "coffee").reduce((n, x) => n + x.qty, 0) };
+  const giftIssued=s.giftIssues.filter(inside).reduce((n,g)=>n+g.amount,0),giftRedeemed=s.sales.filter(inside).reduce((n,x)=>n+(x.gift||0),0),giftLiability=s.giftIssues.filter(x=>x.date<=end).reduce((n,g)=>n+g.amount,0)-receipts.reduce((n,x)=>n+(x.gift||0),0),salesTax=s.sales.filter(inside).flatMap(x=>x.lines).reduce((n,l)=>n+(l.tax||0),0);
+  return { start, end, revenue, cogs, gross: revenue - cogs, expenses, waste, profit: revenue - cogs - expenses - waste, purchases, equipment, funding, withdrawals, immediateReceipts, collections, creditSales, giftIssued,giftRedeemed,giftLiability,salesTax,receivables, availableFunds, fundsPlusReceivables:availableFunds+receivables, netCash: immediateReceipts + collections +giftIssued- purchases - expenses - equipment + funding - withdrawals, balances, stock: l.stock, stockValue: Object.values(l.stock).reduce((n, x) => n + x.value, 0), sales, cups: sales.filter(x => s.products.find(p => p.id === x.productId)?.kind === "coffee").reduce((n, x) => n + x.qty, 0) };
 }
 export function mutate(s: FinanceState, action: Mutation): FinanceState {
   const next = structuredClone(s);
   if (action.collection === "restore") { check(!s.charges.length&&!s.customerPayments.length,"Cannot replace a workspace with posted customer debts or collections."); validateState(action.record); ledger(action.record); return structuredClone(action.record); }
-  check(!["customers","charges","customerPayments"].includes(action.collection),"Use the customer tab workflow to manage customer records.");
+  check(!["customers","charges","customerPayments","giftIssues"].includes(action.collection),"Use the customer tab workflow or voucher workflow to manage posted records.");
   if(action.collection==="sales") {const old=s.sales.find(x=>x.id===action.deleteId||x.id===(action.record as {id?:string})?.id);check(!(old?.credit)&&!((action.record as {credit?:number})?.credit),"Posted credit sales cannot be edited or deleted.");}
   if (action.collection === "settings") next.settings = action.record;
   else {

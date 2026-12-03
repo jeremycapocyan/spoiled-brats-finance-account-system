@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import { authorize, fail, jsonBody, serviceDb } from "@/lib/server";
+import { staffSession } from "@/lib/operations-server";
 import { canSell } from "@/lib/permissions";
 import { sanitizeDisplay } from "@/lib/pos";
 const hash=(s:string)=>createHash("sha256").update(s).digest("hex");
@@ -11,13 +12,13 @@ export async function GET(request:Request){
     if(error) throw error;
     if(!data || Date.parse(data.expires_at)<Date.now()) throw new Error("Pairing expired. Create a new display link from the POS.");
     const {data:actor}=await db.from("shop_profiles").select("active,role").eq("id",data.actor).single();
-    if(!actor?.active || !["admin","cashier"].includes(actor.role)) throw new Error("Display disconnected.");
+    if(!actor?.active || !(await db.rpc("shop_can_pos",{p_actor:data.actor})).data) throw new Error("Display disconnected.");
     return Response.json({snapshot:Date.now()-Date.parse(data.updated_at)<90000 && data.snapshot?sanitizeDisplay(data.snapshot):null}, {headers});
   }catch(e){return fail(e,404);}
 }
 export async function POST(request:Request){
   try{
-    const {db,profile}=await authorize(request); if(!canSell(profile)) throw new Error("POS access required.");
+    const employee=await staffSession(request);const {db,profile}=employee||await authorize(request); if(employee?!employee.access.can_transact:!canSell(profile)) throw new Error("POS access required.");
     const b=await jsonBody(request,30000);
     if(b.action==="pair"){
       // A new link revokes the cashier's previous display capability.

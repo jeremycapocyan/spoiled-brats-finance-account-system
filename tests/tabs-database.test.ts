@@ -2,7 +2,7 @@ import {test} from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import {PGlite} from "@electric-sql/pglite";
-import {emptyState,today} from "../src/lib/model";
+import {emptyState,today,upgradeFinance} from "../src/lib/model";
 import {openingReceivable,collectReceivable} from "../src/lib/receivables";
 import {checkout} from "../src/lib/pos";
 test("customer migration, draft concurrency, immutable ledgers, role access, atomic collection retries",async()=>{
@@ -11,7 +11,7 @@ test("customer migration, draft concurrency, immutable ledgers, role access, ato
  await db.exec(`create schema auth;create table auth.users(id uuid primary key,email text);create role anon;create role authenticated;create role service_role bypassrls;create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;grant usage on schema auth to authenticated;grant execute on function auth.uid() to authenticated;`);
  await db.exec(await readFile("supabase/migrations/202611260001_coffee_shop.sql","utf8"));await db.query("insert into auth.users values($1,'owner@example.com'),($2,'cash@example.com'),($3,'viewer@example.com'),($4,'employee@example.com')",[owner,cashier,viewer,employee]);await db.query("insert into shop_profiles values($1,'Owner','admin',true)",[owner]);
  await db.exec(await readFile("supabase/migrations/202611270002_brand_users_pos.sql","utf8"));
- await db.exec(await readFile("supabase/migrations/202612040003_customer_tabs.sql","utf8"));assert.deepEqual((await db.query<{state:ReturnType<typeof emptyState>}>("select state from shop_finance")).rows[0].state,emptyState());
+ await db.exec(await readFile("supabase/migrations/202612040003_customer_tabs.sql","utf8"));assert.deepEqual(upgradeFinance((await db.query<{state:ReturnType<typeof emptyState>}>("select state from shop_finance")).rows[0].state),emptyState());
  for(const [id,role]of [[cashier,"cashier"],[viewer,"viewer"],[employee,"employee"]])await db.query("select shop_manage_account($1,$2,$3,$4,true,null)",[owner,id,role,role]);
  const s=emptyState();s.customers.push({id:person,name:"Customer",phone:"",note:"",archived:false});await db.query("update shop_finance set state=$1",[s]);
  const draftId=crypto.randomUUID(),draftArgs=[cashier,person,0,[{productId:"example",qty:1}],50000,false,draftId,"draft-hash"];

@@ -6,12 +6,12 @@ import { customerBalances } from "@/lib/receivables-ledger";
 import { collectReceivable, openingReceivable, saveCustomer } from "@/lib/receivables";
 import { readSampleFinance, writeSampleFinance, readSampleDrafts, writeSampleDrafts } from "@/lib/sample-storage";
 export type TabData={customers:ReturnType<typeof customerBalances>;charges:ReceivableCharge[];customerPayments:CustomerPayment[];drafts:ParkedOrder[];revision:number;role:Role};
-export async function tabApi(url:string,body?:unknown){const session=(await browserDb()?.auth.getSession())?.data.session;const r=await fetch(url,{method:body===undefined?"GET":"POST",headers:{"Content-Type":"application/json",...(session?{Authorization:`Bearer ${session.access_token}`}:{})},body:body===undefined?undefined:JSON.stringify(body),cache:"no-store"});const data=await r.json();if(!r.ok)throw new Error(data.error||"Request failed.");return data;}
+export async function tabApi(url:string,body?:unknown){const session=(await browserDb()?.auth.getSession())?.data.session;const r=await fetch(url,{method:body===undefined?"GET":"POST",headers:{"Content-Type":"application/json",...(location.pathname.startsWith("/pos")?{"x-pos-context":"1"}:{}),...(session?{Authorization:`Bearer ${session.access_token}`}:{})},body:body===undefined?undefined:JSON.stringify(body),cache:"no-store"});const data=await r.json();if(!r.ok)throw new Error(data.error||"Request failed.");return data;}
 export function useTabs(sample:boolean,enabled=true){
   const [data,setData]=useState<TabData>({customers:[],charges:[],customerPayments:[],drafts:[],revision:0,role:"employee"}),[error,setError]=useState(""),[busy,setBusy]=useState(false);
   const operation=useRef<{payload:string;id:string}|null>(null),working=useRef(false);
   async function reload(){if(!enabled)return; if(sample){const s=readSampleFinance();setData({customers:customerBalances(s),charges:s.charges,customerPayments:s.customerPayments,drafts:readSampleDrafts(),revision:0,role:"admin"});}else setData(await tabApi("/api/tabs"));}
-  useEffect(()=>{if(enabled)reload().catch(e=>setError(e.message));},[sample,enabled]);
+  useEffect(()=>{if(enabled)reload().catch(e=>setError(e.message));else setData({customers:[],charges:[],customerPayments:[],drafts:[],revision:0,role:"employee"});},[sample,enabled]);
   async function action(input:Record<string,unknown>){
     if(working.current)throw new Error("Wait for the current save to finish.");working.current=true;setBusy(true);setError("");
     const payload=JSON.stringify(input);if(operation.current?.payload!==payload)operation.current={payload,id:crypto.randomUUID()};const id=operation.current.id;

@@ -6,6 +6,7 @@ import { money, quantity, type FinanceState, type Employee, type Attendance } fr
 import { report } from "./finance";
 import { customerBalances } from "./receivables-ledger";
 import { attendanceDays, hours, manilaTime, manilaDate, type Schedule } from "./attendance";
+import { fundBalances, type OperationsState, type PayRun, type PayrollPayment, type ShiftReport } from "./operations";
 type Column = { label: string; width: number; align?: "right" };
 class ReportWriter {
   doc!: PDFDocument; regular!: PDFFont; bold!: PDFFont; page!: PDFPage; y = 0; width = 595.28; height = 841.89;
@@ -63,7 +64,7 @@ class ReportWriter {
     return this.doc.save();
   }
 }
-export async function financialPdf(s: FinanceState, start: string, end: string, sample = false) {
+export async function financialPdf(s: FinanceState, start: string, end: string, sample = false, operations?:OperationsState) {
   const r = report(s, start, end); const w = await new ReportWriter(`${sample ? "SAMPLE - " : ""}${s.settings.name}`, `Financial management report | ${start} to ${end}`).init();
   w.section("Performance");
   w.table([{ label: "Measure", width: 335 }, { label: "Amount", width: 180, align: "right" }], [
@@ -71,6 +72,9 @@ export async function financialPdf(s: FinanceState, start: string, end: string, 
   ]);
   w.section("Money received and account balances");
   w.table([{ label: "Measure", width: 335 }, { label: "Amount", width: 180, align: "right" }], [["Immediate sales receipts", money(r.immediateReceipts)], ["Customer tab collections (not new sales)",money(r.collections)], ["Sales placed on customer tabs",money(r.creditSales)], ["Inventory purchases paid", money(r.purchases)], ["Operating payments", money(r.expenses)], ["Equipment purchases", money(r.equipment)], ["Owner contributions", money(r.funding)], ["Owner withdrawals", money(r.withdrawals)], ["Net cash movement (excluding opening balances)", money(r.netCash)], ...Object.entries(r.balances).map(([a, n]) => [`${a} recorded balance as of ${end}`, money(n)]),["Available funds (Cash + GCash + Bank)",money(r.availableFunds)],["Outstanding receivables",money(r.receivables)],["Funds plus receivables (not all spendable)",money(r.fundsPlusReceivables)], ["Stock value as of report end", money(r.stockValue)]]);
+  w.section("Gift credit and sales VAT");
+  w.table([{label:"Measure",width:335},{label:"Amount",width:180,align:"right"}],[["Paid gift credit issued (money received, not sales)",money(r.giftIssued)],["Gift credit redeemed (included in product sales)",money(r.giftRedeemed)],["Outstanding gift-credit liability",money(r.giftLiability)],["Configured sales VAT (excluded from revenue)",money(r.salesTax)]]);
+  if(operations){const f=fundBalances(s,operations);w.section("Current fund budgets - generated date");w.table([{label:"Purpose",width:335},{label:"Amount",width:180,align:"right"}],[["Stock replenishment",money(f.replenishment)],["Operating / gross-margin budget",money(f.operating)],["Unallocated money",money(f.unallocated)],["Gift-credit reserve",money(f.giftReserve)],["Sales VAT reserve",money(f.tax)],["Approved payroll still unpaid",money(f.payrollDue)],["Operating budget after unpaid payroll",money(f.operatingAfterPayroll)]]);w.write("These are current earmarks across the recorded money accounts, not additional assets or expenses. They are separate from the historical report period. Gross margin is before operating expenses. Negative budgets require owner review.",9);}
   w.section("Customer receivables as of "+end);
   w.table([{label:"Customer",width:185},{label:"Added to tab",width:100,align:"right"},{label:"Collected",width:100,align:"right"},{label:"Still owed / age",width:130,align:"right"}],customerBalances(s,end).filter(c=>c.charged>0).map(c=>[c.name,money(c.charged),money(c.paid),money(c.balance)+(c.balance?` / ${c.days}d`:" / settled")]));
   w.section("Product sales and gross profit");
@@ -83,6 +87,18 @@ export async function financialPdf(s: FinanceState, start: string, end: string, 
   w.section("Report basis");
   for (const line of w.wrap("Management figures use daily weighted-average stock costs. Purchases are cash outflows; stock cost is charged as items are sold or used. Owner funding and withdrawals do not affect profit. Equipment payments affect cash; depreciation and tax calculations are excluded. Historical corrections can change later reports.", 510)) w.write(line, 9);
   return w.finish();
+}
+export async function payrollPdf(run:PayRun,payouts:PayrollPayment[],sample=false){
+ const paid=payouts.filter(p=>p.runId===run.id),sum=paid.reduce((n,p)=>n+p.amount,0),w=await new ReportWriter(`${sample?"SAMPLE - ":""}Employee payslip`,`${run.name} | ${run.start} to ${run.end}`).init();
+ w.section("Approved pay");w.table([{label:"Measure",width:335},{label:"Amount",width:180,align:"right"}],[["Basic pay",money(run.basic)],["Reviewed additional pay",money(run.additions)],["Reviewed deductions",money(run.deductions)],["Approved net pay",money(run.net)],["Payments recorded",money(sum)],["Outstanding pay",money(run.net-sum)]]);
+ w.section("Approved attendance and pay rates");w.table([{label:"Work date",width:95},{label:"Regular hours",width:100},{label:"Pay basis / rate",width:205},{label:"Standard hours",width:115}],run.attendance.map(a=>[manilaDate(a.clockIn),hours(a.minutes),`${a.rate.basis}: ${money(a.rate.amount)}`,hours(a.rate.standardMinutes)]));
+ w.section("Approval notes");w.write(run.note,10);w.write(`Approved by ${run.approvedBy}. Recorded ${new Date(run.createdAt).toLocaleString("en-PH",{timeZone:"Asia/Manila"})} Manila.`,9);
+ w.section("Payments");w.table([{label:"Date",width:95},{label:"From",width:85},{label:"Reported by",width:210},{label:"Amount",width:125,align:"right"}],paid.map(p=>[p.date,p.account,p.actorName,money(p.amount)]));w.write("Basic time-based pay with administrator-reviewed premiums and deductions. This document does not automatically calculate statutory payroll obligations. Only actual payouts are posted as wage expenses.",9);return w.finish();
+}
+export async function closingPdf(r:ShiftReport,sample=false){
+ const w=await new ReportWriter(`${sample?"SAMPLE - ":""}${r.kind==="close"?"Daily closing":"Shift handover"} report`,`${r.date} | Reported by ${r.reporter}`).init();w.write(`Submitted ${new Date(r.createdAt).toLocaleString("en-PH",{timeZone:"Asia/Manila"})} Manila | Finance revision ${r.financeRevision}`,9);
+ w.section("Daily shared-drawer totals at submission");w.table([{label:"Measure",width:335},{label:"Amount",width:180,align:"right"}],[["Net product sales (excluding configured VAT)",money(r.sales)],["Discounts",money(r.discounts)],["Credit sales / added to customer tabs",money(r.credit)],["Collections against customer tabs",money(r.collections)],["Operating expenses",money(r.expenses)],["Gift credit issued (not sales)",money(r.giftIssued)],["Gift credit redeemed",money(r.giftRedeemed)],["Expected cash",money(r.cashExpected)],["Counted cash",money(r.cashCounted)],["Cash difference",money(r.cashVariance)]]);
+ w.section("POS order responsibility");w.table([{label:"Cashier",width:160},{label:"Barista",width:160},{label:"Orders",width:65},{label:"Net sales",width:130,align:"right"}],(r.staffSales||[]).map(x=>[x.cashier,x.barista,String(x.orders),money(x.sales)]));w.section("Physical stock check");w.table([{label:"Item",width:215},{label:"Expected",width:100},{label:"Counted",width:100},{label:"Difference",width:100}],r.stock.map(c=>[c.name,`${quantity(c.expected)} ${c.unit}`,c.counted===null?"Not counted":`${quantity(c.counted)} ${c.unit}`,c.variance===null?"Review needed":quantity(c.variance)]));w.section("Notes and owner review");w.write(r.note||"No difference reported.");w.write(r.alert?(r.reviewedBy?`Reviewed by ${r.reviewedBy}.` :"Owner alert: review cash/stock differences or incomplete counts."):"Counts matched at submission.");w.write("Snapshot of transactions already posted. This report does not add sales, expenses, cash, stock corrections, or attendance punches. Shared-drawer differences are not automatically attributed to one employee.",9);return w.finish();
 }
 export async function timesheetPdf(employees: Employee[], rows: Attendance[], schedules: Schedule[], start: string, end: string, sample = false) {
   const w = await new ReportWriter(`${sample ? "SAMPLE - " : ""}Employee timesheets`, `${start} to ${end} | Asia/Manila | Recorded hours; no payroll calculation`, true).init();

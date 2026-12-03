@@ -5,10 +5,11 @@ import { customerBalances } from "@/lib/receivables-ledger";
 import { operationHash, operationId, parkedOrders, previousOperation } from "@/lib/tab-server";
 import { catalog } from "@/lib/pos";
 import { today, type Customer } from "@/lib/model";
+import { authorizeTabs } from "@/lib/operations-server";
 
 export async function GET(request:Request) {
   try {
-    const {db,profile}=await authorize(request);if(!canSell(profile)&&!canReadFinance(profile))throw new Error("Customer ledger access is required.");
+    const {db,profile}=await authorizeTabs(request);if(!canSell(profile)&&!canReadFinance(profile))throw new Error("Customer ledger access is required.");
     const {state,revision}=await loadFinance(db);
     const customerId=new URL(request.url).searchParams.get("customerId"),orders=[];
     if(customerId){for(let offset=0;;offset+=1000){const {data,error}=await db.from("shop_pos_receipts").select("receipt").eq("receipt->>customerId",customerId).order("created_at").range(offset,offset+999);if(error)throw error;orders.push(...data.map(x=>x.receipt));if(data.length<1000)break;}}
@@ -17,7 +18,7 @@ export async function GET(request:Request) {
 }
 export async function POST(request:Request) {
   try {
-    const {db,profile}=await authorize(request);if(!canSell(profile))throw new Error("Administrator or cashier access is required.");
+    const {db,profile}=await authorizeTabs(request);if(!canSell(profile))throw new Error("Administrator or cashier access is required.");
     const b=await jsonBody(request,30000);operationId(b.operationId);
     const kind=["park","cancel"].includes(b.action)?"draft":b.action;
     const hash=operationHash(b);const previous=await previousOperation(db,b.operationId,profile.id,kind,hash);if(previous)return Response.json(previous);

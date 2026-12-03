@@ -6,6 +6,7 @@ import { type Attendance, type Employee, type Profile, today, uid } from "@/lib/
 import { attendanceDays, hours, manilaDate, manilaTime, workedMinutes, type Schedule } from "@/lib/attendance";
 import { validDate } from "@/lib/finance";
 import { Card, Empty, Field, Modal, Stat, Table } from "./ui";
+import { PersonalPayroll } from "./staff-payroll";
 type TeamData = { employees: Employee[]; attendance: Attendance[]; schedules: Schedule[]; qr: string };
 const blankTeam = (): TeamData => ({ employees: [], attendance: [], schedules: [], qr: uid() });
 function sampleTeam(): TeamData {
@@ -88,6 +89,7 @@ export function Team({ demo, profile, api, notify, error }: { demo: boolean; pro
   const localStamp = (s?: string) => s ? manilaDate(s) + "T" + new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Manila", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(s)) : "";
   const m = modal?.record || {};
   return <>
+    {!admin&&profile&&<PersonalPayroll/>}
     {!profile && !demo ? <Card><Empty title="Your team's hours belong here" description="Sign in after database setup to add employees, generate a kiosk QR, and track attendance. Explore the sample workspace to preview it." /></Card> : <>
     <div className="stats-grid three"><Stat label="Team members" value={String(data.employees.filter(e => e.active).length)} note="Active employee records" icon={<UserRound size={18} />} /><Stat label="Recorded hours" value={hours(rows.reduce((n, a) => n + workedMinutes(a), 0))} note="Completed shifts less recorded unpaid breaks" icon={<Clock3 size={18} />} /><Stat label="Open shifts" value={String(open.length)} note="Waiting for Time Out" icon={<LogIn size={18} />} /></div>
     {!admin && <Card title="Your attendance clock" detail="Official time is recorded by the server in Manila time."><div className="toolbar-buttons"><button className="button primary" disabled={busy || !data.employees[0]?.active} onClick={() => clock("clock_in")}><LogIn size={17} />Time In</button><button className="button" disabled={busy || !data.employees[0]?.active} onClick={() => clock("clock_out")}><LogOut size={17} />Time Out</button><button className="button" onClick={() => show("pin")}><KeyRound size={17} />Set / change PIN</button></div><p className="form-note">Employee code: <strong>{data.employees[0]?.code || "Not linked"}</strong>. Use this code and your PIN at the kiosk QR. Scanning the QR alone does not record a punch.</p></Card>}

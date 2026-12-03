@@ -27,6 +27,11 @@ export async function POST(request: Request) {
       const { data: existing } = await db.from("shop_employees").select("email,user_id").eq("id", record.id).maybeSingle();
       if (existing?.user_id && existing.email !== record.email.toLowerCase()) throw new Error("An invited employee's email cannot be changed here.");
       const result = await db.rpc("shop_save_employee", { p_actor: profile.id, p_employee: record, p_effective: effective }); if (result.error) throw new Error(result.error.message);
+    } else if (action === "access") {
+      requireOwner(profile);
+      if(!record||typeof record.employee_id!=="string"||typeof record.can_transact!=="boolean"||typeof record.can_expense!=="boolean"||typeof record.public_name!=="string"||record.public_name.trim().length>80)throw new Error("Check the employee's permissions and public name.");
+      const saved=await db.from("shop_staff_access").upsert({employee_id:record.employee_id,can_transact:record.can_transact,can_expense:record.can_expense,public_name:record.public_name.trim()});if(saved.error)throw saved.error;
+      await db.from("shop_audit").insert({actor:profile.id,action:"staff:access",after_data:record});
     } else if (action === "attendance") {
       if (!record || !record.reason?.trim() || !Number.isInteger(record.break_minutes) || record.break_minutes < 0) throw new Error("A reason and valid break minutes are required.");
       const result = await db.rpc("shop_correct_attendance", { p_actor: profile.id, p_record: record }); if (result.error) throw new Error(result.error.message);
