@@ -1,6 +1,6 @@
 # Deployment: new Supabase project + Vercel
 
-## Pending operations and payroll upgrade
+## Operations and payroll upgrade
 
 Apply `supabase/migrations/202612040004_shop_operations.sql` **once, before deploying the operations update**. It adds empty operations records, private staff permissions, hashed employee sessions and protected expense records. It preserves existing finance, attendance, customer tabs and receipts; no fictional production records are inserted. The new UI requires this migration. Never re-run earlier migrations.
 
@@ -20,7 +20,9 @@ Paid gift credit is issued only after recording money received, carries no expir
 
 The existing financial export contains finance and gift-issuance records. It is not a full database backup: operations, gift balances, payroll snapshots, staff access, private PINs, attendance and audit history require a provider-level backup. Finance replacement is blocked once protected operations have been posted. Do not restore a finance-only export over payroll or voucher records.
 
-Validated December 4, 2026: all 56 automated tests pass, along with TypeScript and the production build. Browser checks verified the sample opening count, promotional checkout, stock deduction and fund activation before the PC browser session disconnected. Payslip and closing-report PDFs were rendered and visually reviewed. The production migration has not been applied and this operations release has not been promoted to main.
+Validated December 4, 2026: all 56 automated tests pass, along with TypeScript and the production build. Browser checks verified the sample opening count, promotional checkout, stock deduction and fund activation before the PC browser session disconnected. Payslip and closing-report PDFs were rendered and visually reviewed. Migration `202612040004_shop_operations.sql` was applied successfully on December 4, 2026 to `spoiled-brats-db`. The pre/post migration legacy finance fingerprint matched; the existing stock item and purchase were preserved. All four new tables have RLS, and anonymous execution of the business commit function is denied.
+
+Production verification on December 4, 2026: application commit `3b38b89` was fast-forwarded to `main` and Vercel deployment `HtWj8UTSTn1SN21SN6ar1YVkKDXb` reached Ready. Authenticated owner checks passed for Funds, Discounts, Payroll, Staff access and the financial PDF download. The live POS shows code/PIN unlock and on-duty barista selection. Live finance revision remained 7 with the same legacy fingerprint after all checks; operations revision remained 0 with no vouchers, payroll runs/payments, business days or closing reports created. No fictional live records, PINs, employee accounts or payments were inserted. Owner setup remains required: real employees/PINs, assigned permissions, pay rates, confirmed VAT status, opening account balances and deliberate fund activation. Actual tablet pairing and staffed checkout require the owner’s real configured records. Gardens was untouched.
 
 Local validation includes regression tests for accounting, concurrent/retried transactions, migration preservation, service-only data access, private payroll boundaries, discounts, gift balances, proportional allocation, stock projections and closing variances. Test database files run sequentially to limit memory. PDF samples are written under ignored `output/pdf/`. Live verification must use owner-supplied real records; do not seed samples in production.
 

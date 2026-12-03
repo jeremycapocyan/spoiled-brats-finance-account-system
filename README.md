@@ -6,7 +6,7 @@ Production: https://spoiled-brats-finance-account-syste.vercel.app/. A dedicated
 
 ## Operations and payroll update
 
-The implementation adds promo vouchers, manual/Senior/PWD discounts, paid gift credit, replenishment and operating budgets, mixed-drink profit projections, employee PIN access, reviewed hourly/daily payroll, on-duty order attribution, opening cash and shared-drawer closing reports. Confirm VAT status and configure real employee permissions/rates before use. See the pending upgrade section in [DEPLOYMENT.md](DEPLOYMENT.md); apply the additive migration before promoting this source to production.
+The implementation adds promo vouchers, manual/Senior/PWD discounts, paid gift credit, replenishment and operating budgets, mixed-drink profit projections, employee PIN access, reviewed hourly/daily payroll, on-duty order attribution, opening cash and shared-drawer closing reports. Confirm VAT status and configure real employee permissions/rates before use. The update is deployed to the production URL above. See [DEPLOYMENT.md](DEPLOYMENT.md) for verification and owner setup. New installations must apply all migrations in order; the existing coffee-shop database is already upgraded.
 
 Payroll becomes an expense when paid. Gift credit is a liability until redemption. Budgets earmark actual Cash/GCash/Bank balances; uncollected customer tabs never become spendable reserves. Keep replenishment, operating profit, outstanding payroll and customer debt distinct when reviewing finances.
 
