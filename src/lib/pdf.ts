@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { money, quantity, type FinanceState, type Employee, type Attendance } from "./model";
 import { report } from "./finance";
+import { customerBalances } from "./receivables-ledger";
 import { attendanceDays, hours, manilaTime, manilaDate, type Schedule } from "./attendance";
 type Column = { label: string; width: number; align?: "right" };
 class ReportWriter {
@@ -68,8 +69,10 @@ export async function financialPdf(s: FinanceState, start: string, end: string, 
   w.table([{ label: "Measure", width: 335 }, { label: "Amount", width: 180, align: "right" }], [
     ["Sales after discounts", money(r.revenue)], ["Cost of goods sold", money(r.cogs)], ["Gross profit", money(r.gross)], ["Operating expenses", money(r.expenses)], ["Waste / stock reductions", money(r.waste)], ["Estimated operating profit", money(r.profit)],
   ]);
-  w.section("Cash movement");
-  w.table([{ label: "Measure", width: 335 }, { label: "Amount", width: 180, align: "right" }], [["Sales receipts", money(r.revenue)], ["Inventory purchases paid", money(r.purchases)], ["Operating payments", money(r.expenses)], ["Equipment purchases", money(r.equipment)], ["Owner contributions", money(r.funding)], ["Owner withdrawals", money(r.withdrawals)], ["Net cash movement (excluding opening balances)", money(r.netCash)], ...Object.entries(r.balances).map(([a, n]) => [`${a} expected balance as of ${end}`, money(n)]), ["Stock value as of report end", money(r.stockValue)]]);
+  w.section("Money received and account balances");
+  w.table([{ label: "Measure", width: 335 }, { label: "Amount", width: 180, align: "right" }], [["Immediate sales receipts", money(r.immediateReceipts)], ["Customer tab collections (not new sales)",money(r.collections)], ["Sales placed on customer tabs",money(r.creditSales)], ["Inventory purchases paid", money(r.purchases)], ["Operating payments", money(r.expenses)], ["Equipment purchases", money(r.equipment)], ["Owner contributions", money(r.funding)], ["Owner withdrawals", money(r.withdrawals)], ["Net cash movement (excluding opening balances)", money(r.netCash)], ...Object.entries(r.balances).map(([a, n]) => [`${a} recorded balance as of ${end}`, money(n)]),["Available funds (Cash + GCash + Bank)",money(r.availableFunds)],["Outstanding receivables",money(r.receivables)],["Funds plus receivables (not all spendable)",money(r.fundsPlusReceivables)], ["Stock value as of report end", money(r.stockValue)]]);
+  w.section("Customer receivables as of "+end);
+  w.table([{label:"Customer",width:185},{label:"Added to tab",width:100,align:"right"},{label:"Collected",width:100,align:"right"},{label:"Still owed / age",width:130,align:"right"}],customerBalances(s,end).filter(c=>c.charged>0).map(c=>[c.name,money(c.charged),money(c.paid),money(c.balance)+(c.balance?` / ${c.days}d`:" / settled")]));
   w.section("Product sales and gross profit");
   const products = s.products.map(p => { const rows = r.sales.filter(x => x.productId === p.id); return [p.name + (p.size ? " / " + p.size : ""), String(rows.reduce((n, x) => n + x.qty, 0)), money(rows.reduce((n, x) => n + x.revenue, 0)), money(rows.reduce((n, x) => n + x.cost, 0)), money(rows.reduce((n, x) => n + x.revenue - x.cost, 0))]; }).filter(x => x[1] !== "0");
   w.table([{ label: "Product", width: 195 }, { label: "Qty", width: 40 }, { label: "Sales", width: 95, align: "right" }, { label: "Cost", width: 90, align: "right" }, { label: "Gross profit", width: 95, align: "right" }], products);

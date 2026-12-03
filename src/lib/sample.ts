@@ -33,5 +33,9 @@ export function sampleState(): FinanceState {
   }
   s.expenses = [{ id: "rent", date: first, category: "Rent", description: "Kiosk rent - example", amount: 800000, account: "Bank", reference: "SAMPLE" }, { id: "electric", date: d, category: "Utilities", description: "Electricity - example", amount: 125000, account: "Cash", reference: "SAMPLE" }];
   s.cash = [{ id: "open-cash", date: first, kind: "opening", account: "Cash", destination: "Bank", amount: 2500000, note: "Example opening cash" }, { id: "open-bank", date: first, kind: "opening", account: "Bank", destination: "Cash", amount: 1500000, note: "Example opening bank balance" }];
+  s.customers=[{id:"sample-alex",name:"Alex (sample)",phone:"",note:"Fictional customer with a served unpaid order",archived:false},{id:"sample-sam",name:"Sam (sample)",phone:"",note:"Fictional opening debt and partial collection",archived:false}];
+  s.sales.at(-1)!.payments.Cash-=4000;s.sales.at(-1)!.credit=4000;
+  s.charges=[{id:"sample-credit",customerId:"sample-alex",date:d,amount:4000,kind:"sale",saleId:s.sales.at(-1)!.id,reference:"Fictional served order balance",actorId:"sample",actorName:"Sample cashier",createdAt:new Date(d+"T00:00:00+08:00").toISOString()},{id:"sample-opening",customerId:"sample-sam",date:first,amount:12000,kind:"opening",saleId:"",reference:"Fictional previous notebook balance",actorId:"sample",actorName:"Sample owner",createdAt:new Date(first+"T00:00:00+08:00").toISOString()}];
+  s.customerPayments=[{id:"sample-collection",customerId:"sample-sam",date:d,payments:{Cash:1000,GCash:2000,Bank:0},allocations:[{chargeId:"sample-opening",amount:3000}],note:"Fictional split collection",actorId:"sample",actorName:"Sample cashier",createdAt:new Date(d+"T00:00:00+08:00").toISOString()}];
   return s;
 }

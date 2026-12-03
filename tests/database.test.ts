@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
-import { emptyState } from "../src/lib/model";
+import { emptyState, upgradeFinance } from "../src/lib/model";
 const admin = "00000000-0000-4000-8000-000000000001";
 const user = "00000000-0000-4000-8000-000000000002";
 const employee = "00000000-0000-4000-8000-000000000003";
@@ -15,7 +15,7 @@ test("database authorization, atomic commits, PIN limits, attendance and correct
   await db.query("insert into shop_employees(id,user_id,name,email,start_date,schedule_start,schedule_end,workdays) values($1,$2,'Staff','staff@example.com','2020-01-01','08:00','16:00',array[1,2,3,4,5])",[employee,user]);
   const asUser = async (id: string) => { await db.query("select set_config('request.jwt.claim.sub',$1,false)",[id]); await db.exec("set role authenticated"); };
   const reset = () => db.exec("reset role");
-  await t.test("new database contains blank financial records", async () => { const result = await db.query<{state: ReturnType<typeof emptyState>}>("select state from shop_finance"); assert.deepEqual(result.rows[0].state, emptyState()); });
+  await t.test("legacy blank database upgrades without business records", async () => { const result = await db.query<{state: ReturnType<typeof emptyState>}>("select state from shop_finance"); assert.deepEqual(upgradeFinance(result.rows[0].state), emptyState()); });
   await t.test("employees cannot read finance or invoke service-only finance commits", async () => { await asUser(user); assert.equal((await db.query("select * from shop_finance")).rows.length,0); await assert.rejects(db.query("update shop_finance set revision=99"), /permission denied/); await assert.rejects(db.query("select shop_commit_finance($1,0,$2,$3,'test')",[user,emptyState(),crypto.randomUUID()]),/permission denied/); await assert.rejects(db.query("select * from shop_attendance_pins"), /permission denied/); await reset(); });
   await t.test("admin reads finance but direct writes remain unavailable", async () => { await asUser(admin); assert.equal((await db.query("select * from shop_finance")).rows.length,1); await assert.rejects(db.query("delete from shop_finance"),/permission denied/); await reset(); });
   await t.test("commit is revision checked and retry safe", async () => { const op=crypto.randomUUID(); const first=await db.query<{revision:number}>("select shop_commit_finance($1,0,$2,$3,'test') revision",[admin,emptyState(),op]); assert.equal(Number(first.rows[0].revision),1); const retry=await db.query<{revision:number}>("select shop_commit_finance($1,0,$2,$3,'test') revision",[admin,emptyState(),op]); assert.equal(Number(retry.rows[0].revision),1); await assert.rejects(db.query("select shop_commit_finance($1,0,$2,$3,'test')",[admin,emptyState(),crypto.randomUUID()]),/Revision conflict/); assert.equal((await db.query("select * from shop_audit")).rows.length,1); });

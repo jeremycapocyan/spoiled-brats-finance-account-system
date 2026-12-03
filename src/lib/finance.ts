@@ -1,4 +1,5 @@
 import { accounts, emptyState, type Account, type FinanceState, type Mutation, type Product, type Recipe, today } from "./model";
+import { customerBalances } from "./receivables-ledger";
 
 function check(ok: unknown, message: string): asserts ok { if (!ok) throw new Error(message); }
 export const validDate = (d: unknown): d is string => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(d)) && new Date(d + "T00:00:00Z").toISOString().slice(0, 10) === d;
@@ -42,7 +43,23 @@ export function validateState(s: FinanceState) {
       if (p.kind === "coffee") check(s.recipes.some(r => r.id === l.recipeId && r.productId === p.id && r.effective <= sale.date), "Choose a recipe effective on or before the sale date.");
     }
     check(sale.payments && accounts.every(a => amount(sale.payments[a])), "Enter valid payment totals.");
-    check(sale.lines.reduce((n, l) => n + l.amount, 0) === accounts.reduce((n, a) => n + sale.payments[a], 0), "Cash, GCash, and Bank totals must equal sales.");
+    check(amount(sale.credit ?? 0) && sale.lines.reduce((n, l) => n + l.amount, 0) === accounts.reduce((n, a) => n + sale.payments[a], 0) + (sale.credit || 0), "Payments plus the customer tab amount must equal sales.");
+  }
+  const customers = new Set(s.customers.map(c=>c.id));
+  for(const c of s.customers) check(named(c.name)&&text(c.phone,100)&&text(c.note)&&typeof c.archived==="boolean","Enter a customer name, optional phone and notes.");
+  const sourceCredits = new Map<string,number>();
+  for(const c of s.charges) {
+    check(customers.has(c.customerId)&&amount(c.amount)&&c.amount>0&&["sale","opening"].includes(c.kind)&&text(c.reference)&&named(c.actorId)&&named(c.actorName)&&text(c.createdAt,40)&&!Number.isNaN(Date.parse(c.createdAt)),"Invalid customer charge.");
+    if(c.kind==="sale") {check(s.sales.some(x=>x.id===c.saleId&&x.date===c.date),"Customer charge must match a served sale.");sourceCredits.set(c.saleId,(sourceCredits.get(c.saleId)||0)+c.amount);}
+    else check(c.saleId===""&&c.reference.trim().length>0,"Opening debts need a reference and must not create sales.");
+  }
+  for(const sale of s.sales)check((sale.credit||0)===(sourceCredits.get(sale.id)||0),"Every unpaid sale needs matching customer charges.");
+  const allocated=new Map<string,number>();
+  for(const p of s.customerPayments) {
+    check(customers.has(p.customerId)&&p.payments&&accounts.every(a=>amount(p.payments[a]))&&text(p.note)&&named(p.actorId)&&named(p.actorName)&&text(p.createdAt,40)&&!Number.isNaN(Date.parse(p.createdAt))&&Array.isArray(p.allocations)&&p.allocations.length>0,"Invalid customer collection.");
+    const seen=new Set<string>();let total=0;
+    for(const a of p.allocations){const c=s.charges.find(c=>c.id===a.chargeId);check(c&&c.customerId===p.customerId&&c.date<=p.date&&amount(a.amount)&&a.amount>0&&!seen.has(a.chargeId),"Invalid collection allocation.");seen.add(a.chargeId);total+=a.amount;const used=(allocated.get(c.id)||0)+a.amount;check(used<=c.amount,"Collections cannot exceed a customer charge.");allocated.set(c.id,used);}
+    check(total===accounts.reduce((n,a)=>n+p.payments[a],0),"Collection payments must match the allocated amount.");
   }
   for (const e of s.expenses) check(named(e.category) && named(e.description) && amount(e.amount) && e.amount > 0 && account(e.account) && text(e.reference), "Complete the expense category, description, amount, and payment account.");
   for (const a of s.adjustments) check(items.has(a.itemId) && finite(a.qty) && a.qty !== 0 && amount(a.value) && ["opening", "count", "waste", "complimentary"].includes(a.kind) && named(a.reason) && (a.qty > 0 || a.value === 0) && (!["waste", "complimentary"].includes(a.kind) || a.qty < 0) && (a.kind !== "opening" || a.qty > 0) && (items.get(a.itemId)?.unit !== "pc" || Number.isInteger(a.qty)), "Check stock adjustment quantity, value, and reason.");
@@ -115,6 +132,7 @@ export function report(s: FinanceState, start: string, end: string) {
   const equipment = s.cash.filter(x => inside(x) && x.kind === "equipment").reduce((n, x) => n + x.amount, 0);
   const balances = Object.fromEntries(accounts.map(a => [a, 0])) as Record<Account, number>;
   const receipts = s.sales.filter(x => x.date <= end); for (const x of receipts) for (const a of accounts) balances[a] += x.payments[a];
+  for (const p of s.customerPayments.filter(x=>x.date<=end)) for (const a of accounts) balances[a] += p.payments[a];
   for (const x of [...s.expenses.map(x => ({ ...x, total: x.amount })), ...s.purchases].filter(x => x.date <= end)) balances[x.account] -= x.total;
   for (const x of s.cash.filter(x => x.date <= end)) {
     if (["opening", "contribution"].includes(x.kind)) balances[x.account] += x.amount;
@@ -122,11 +140,17 @@ export function report(s: FinanceState, start: string, end: string) {
   }
   const funding = s.cash.filter(x => inside(x) && x.kind === "contribution").reduce((n, x) => n + x.amount, 0);
   const withdrawals = s.cash.filter(x => inside(x) && x.kind === "withdrawal").reduce((n, x) => n + x.amount, 0);
-  return { start, end, revenue, cogs, gross: revenue - cogs, expenses, waste, profit: revenue - cogs - expenses - waste, purchases, equipment, funding, withdrawals, netCash: revenue - purchases - expenses - equipment + funding - withdrawals, balances, stock: l.stock, stockValue: Object.values(l.stock).reduce((n, x) => n + x.value, 0), sales, cups: sales.filter(x => s.products.find(p => p.id === x.productId)?.kind === "coffee").reduce((n, x) => n + x.qty, 0) };
+  const immediateReceipts=s.sales.filter(inside).reduce((n,x)=>n+accounts.reduce((m,a)=>m+x.payments[a],0),0);
+  const collections=s.customerPayments.filter(inside).reduce((n,p)=>n+accounts.reduce((m,a)=>m+p.payments[a],0),0);
+  const receivables=customerBalances(s,end).reduce((n,c)=>n+c.balance,0),availableFunds=accounts.reduce((n,a)=>n+balances[a],0);
+  const creditSales=s.sales.filter(inside).reduce((n,x)=>n+(x.credit||0),0);
+  return { start, end, revenue, cogs, gross: revenue - cogs, expenses, waste, profit: revenue - cogs - expenses - waste, purchases, equipment, funding, withdrawals, immediateReceipts, collections, creditSales, receivables, availableFunds, fundsPlusReceivables:availableFunds+receivables, netCash: immediateReceipts + collections - purchases - expenses - equipment + funding - withdrawals, balances, stock: l.stock, stockValue: Object.values(l.stock).reduce((n, x) => n + x.value, 0), sales, cups: sales.filter(x => s.products.find(p => p.id === x.productId)?.kind === "coffee").reduce((n, x) => n + x.qty, 0) };
 }
 export function mutate(s: FinanceState, action: Mutation): FinanceState {
   const next = structuredClone(s);
-  if (action.collection === "restore") { validateState(action.record); ledger(action.record); return structuredClone(action.record); }
+  if (action.collection === "restore") { check(!s.charges.length&&!s.customerPayments.length,"Cannot replace a workspace with posted customer debts or collections."); validateState(action.record); ledger(action.record); return structuredClone(action.record); }
+  check(!["customers","charges","customerPayments"].includes(action.collection),"Use the customer tab workflow to manage customer records.");
+  if(action.collection==="sales") {const old=s.sales.find(x=>x.id===action.deleteId||x.id===(action.record as {id?:string})?.id);check(!(old?.credit)&&!((action.record as {credit?:number})?.credit),"Posted credit sales cannot be edited or deleted.");}
   if (action.collection === "settings") next.settings = action.record;
   else {
     check(action.collection in next && action.collection !== ("settings" as string), "Unknown record collection.");

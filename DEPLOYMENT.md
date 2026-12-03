@@ -70,6 +70,12 @@ Monitor Vercel function errors, Supabase database/storage usage, PIN failure rat
 
 ## Current delivery status
 
+### Customer tabs upgrade
+
+Apply `supabase/migrations/202612040003_customer_tabs.sql` once to the existing coffee-shop database before using the new application version. It adds empty customer-ledger collections to the existing finance state, shared parked orders, idempotent customer operations, and service-only transaction functions. Existing sales and receipts are retained. The legacy POS writer is retired so old servers cannot bypass customer ledgers; refresh all POS devices after deployment. No new environment variables are needed. Never run a historical migration again or seed fictional records in production.
+
+The update passes 41 automated tests covering partial and split collections, FIFO allocations, historical balances, opening debts, draft conflicts, atomic draft checkout, receipt retries, roles and existing accounting/attendance behavior. TypeScript and the production build pass. The updated report pages were rendered and visually checked. Browser checks used fictional records to resume a draft, serve with partial GCash, and settle through Cash/GCash with cash change. Live ledger acceptance should use owner-supplied real transactions only.
+
 The installable web app adds `/install`, `/manifest.webmanifest`, branded 180/192/512-pixel icons, and standalone launch into `/pos`. It supports Android Chrome, iPad Safari, and Windows Chrome/Edge installation without new database changes or environment variables. The installation guide and icon rendering were checked locally, and TypeScript and the production build pass. Actual home-screen installation must be completed on the owner's tablets. Live sales and cross-device display updates require internet; live payment confirmation is disabled while the browser reports offline, and no offline payments are queued.
 
 Production application: https://spoiled-brats-finance-account-syste.vercel.app/

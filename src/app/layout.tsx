@@ -3,6 +3,7 @@ import { AppRuntime } from "@/components/app-runtime";
 import "./globals.css";
 import "./brand.css";
 import "./install.css";
+import "./tabs.css";
 export const metadata: Metadata = {
   title: "Spoiled Brats | Coffee & accounts",
   description: "Your daily coffee shop finances, inventory, and team hours in one place.",

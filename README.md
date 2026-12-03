@@ -55,6 +55,18 @@ The supplied Spoiled Brats Café logo is preserved in `public/brand/logo-origina
 
 The custom POS is connected to this tracker. Loyverse synchronization has not been added; do not enter the same sale in the daily sheet a second time.
 
+## Customer tabs and money tracking
+
+Use **Money & receivables** to see recorded Cash on hand, GCash, Bank, available funds, and amounts customers still owe. Funds plus receivables includes unpaid debts and is neither spendable cash nor profit/net worth. Count accounts at closing and use reconciliation to check differences; wallet/bank amounts are not automatically synchronized with providers. Customer statements show current balances, while financial reports use their selected end date.
+
+In POS select or add a customer. **Park order** saves an editable shared draft per person without recording sales, reserving inventory, or moving money. Resume it from **Customers & tabs**; prices and stock are rechecked, and conflicting edits must be refreshed. **Serve / put on tab** records the order and consumes stock exactly once. Enter any payments already received across Cash, GCash and Bank; the unpaid remainder becomes a customer receivable. Walk-in sales remain fully paid. Never enter these orders again in a manual daily sheet.
+
+Cashiers and administrators can collect partial, full or split repayments. Collections pay the oldest outstanding charges first, increase the specified payment accounts on the collection date, and do not create new sales or use stock. Cash received above the cash portion is change, not extra income. Print initial receipts, collection receipts and customer statements from the relevant view. Administrators can enter dated **opening debts** from the prior notebook without adding sales or consuming stock. There are no due dates or overdue labels; outstanding age is shown in days. Archive customers to preserve history; archived customers may repay but cannot receive new credit.
+
+Posted orders, opening debts and collections are immutable in this release. Refunds, write-offs and reversal/correction workflows are not included. Verify amounts before confirming. If a network request fails, retry the same action before changing its details and check the ledger if uncertain. Duplicate operation identifiers cannot post a second transaction; simultaneous payments and shared draft changes use revision checks. If a save succeeds but refreshing fails, the interface reports that it was saved and requests a refresh rather than reposting it.
+
+Backup exports now use `spoiled-brats-finance-v2`, including customers, charges and collection allocations. Old v1 backups are converted with empty customer ledgers. Workspace replacement is unavailable once POS receipts, receivable charges or collections exist; use provider backups for full recovery. Parked drafts, receipt snapshots, audit history and staff data require a database backup. The separate sample workspace includes fictional unpaid orders, opening debt, split repayments and a parked draft. Existing browser samples can be reset to load the new examples; this never changes live records.
+
 ## Calculation rules
 
 - Store money in integer centavos. Ingredient quantities use up to six decimal places internally; pieces must be whole numbers.
@@ -82,7 +94,7 @@ Close and reconcile every trading day. Count high-use ingredients frequently and
 
 ## Boundaries
 
-Single kiosk; fully paid sales and purchases; owner/admin finance entry with cashier POS and read-only finance roles; employee attendance access. No food recipes, supplier/customer credit, tax filing, payroll, statutory calculations, bank/GCash integrations, or payment transfers. All payment entries are records of money already paid or received.
+Single kiosk; paid purchases and paid/customer-tab sales; owner/admin finance entry with cashier POS and read-only finance roles; employee attendance access. No supplier credit, tax filing, payroll, statutory calculations, bank/GCash integrations, payment transfers, refunds or write-offs. Payment entries record money already received or paid; unpaid customer amounts remain receivables.
 
 ## Validation
 

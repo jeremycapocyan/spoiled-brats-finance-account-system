@@ -1,6 +1,7 @@
 import { authorize, fail, jsonBody, loadFinance } from "@/lib/server";
 import { mutate } from "@/lib/finance";
 import { canReadFinance } from "@/lib/permissions";
+import { upgradeFinance } from "@/lib/model";
 export async function GET(request: Request) {
   try {
     const { db, profile } = await authorize(request);
@@ -15,6 +16,7 @@ export async function POST(request: Request) {
     const { data: previous } = await db.from("shop_finance_operations").select("revision").eq("id", body.operationId).maybeSingle();
     if (previous) return Response.json(await loadFinance(db));
     const current = await loadFinance(db);
+    if(body.action?.collection==="restore")body.action.record=upgradeFinance(body.action.record);
     if (body.action?.collection === "sales" || body.action?.collection === "restore") {
       const old = current.state.sales.find(s => s.id === (body.action.deleteId || body.action.record?.id));
       const dates = [old?.date, body.action.record?.date].filter((d): d is string => typeof d === "string");
