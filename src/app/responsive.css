@@ -1,0 +1,259 @@
+/* Keep content in normal document flow when a device rotates or browser bars resize. */
+.main-shell,
+.content,
+.card,
+.stat,
+.table-scroll,
+.operations-panel,
+.pos-menu,
+.pos-order,
+.display-order,
+.editor-form,
+.form-grid > *,
+.dashboard-grid > *,
+.stats-grid > * {
+  min-width: 0;
+}
+
+input:not([type="checkbox"]):not([type="radio"]),
+select,
+textarea {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.table-scroll {
+  max-width: 100%;
+  overscroll-behavior-x: contain;
+}
+
+/* The order now includes staff, tabs and discounts, so it cannot fit a fixed-height panel. */
+.pos-order {
+  position: static;
+  height: auto;
+  min-height: 0;
+}
+
+.pos-order .pos-cart {
+  flex: 0 0 auto;
+  overflow: visible;
+}
+
+.pos-header-actions,
+.toolbar-buttons,
+.pos-tab-buttons {
+  flex-wrap: wrap;
+}
+
+.pos-heading,
+.pos-header-actions,
+.staff-unlock,
+.staff-unlock label,
+.pos-customer,
+.pos-cart-line > div {
+  min-width: 0;
+}
+
+.staff-unlock input {
+  width: 100%;
+}
+
+.modal {
+  max-height: calc(100vh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  max-height: calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  overscroll-behavior: contain;
+}
+
+.modal > header h2 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.modal > header .icon-button {
+  flex-shrink: 0;
+}
+
+@media (max-width: 1100px) {
+  .pos-header {
+    flex-wrap: wrap;
+    padding-left: max(17px, env(safe-area-inset-left));
+    padding-right: max(17px, env(safe-area-inset-right));
+  }
+
+  .pos-heading {
+    flex: 1 1 10rem;
+  }
+
+  .pos-header-actions {
+    flex: 1 1 100%;
+    margin-left: 0;
+    gap: 8px;
+  }
+
+  .pos-header-actions .button {
+    flex: 1 1 9rem;
+    min-height: 44px;
+    font-size: .875rem;
+    white-space: normal;
+    justify-content: center;
+  }
+
+  .pos-header-actions .icon-button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
+/* Phones stay in the same navigation mode after rotating into landscape. */
+@media (max-width: 1024px) {
+  .sidebar {
+    width: min(280px, calc(100vw - 44px));
+    transform: translateX(-100%);
+    transition: transform .2s;
+    max-height: 100vh;
+    max-height: 100dvh;
+    padding-top: max(16px, env(safe-area-inset-top));
+    padding-bottom: max(12px, env(safe-area-inset-bottom));
+  }
+
+  .sidebar.open {
+    transform: translateX(0);
+  }
+
+  .sidebar-shade {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 29;
+    background: #1c1b2099;
+  }
+
+  .sidebar-tip {
+    display: none;
+  }
+
+  .main-shell {
+    margin-left: 0;
+  }
+
+  .mobile-menu {
+    display: inline-flex;
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .topbar {
+    height: auto;
+    min-height: 62px;
+    padding: 10px max(17px, env(safe-area-inset-right)) 10px max(17px, env(safe-area-inset-left));
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .breadcrumb {
+    flex: 1 1 10rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .content {
+    padding-left: max(17px, env(safe-area-inset-left));
+    padding-right: max(17px, env(safe-area-inset-right));
+  }
+
+  .pos-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: stretch;
+    min-height: 0;
+  }
+
+  .pos-menu,
+  .pos-order {
+    width: 100%;
+    padding-left: max(17px, env(safe-area-inset-left));
+    padding-right: max(17px, env(safe-area-inset-right));
+  }
+
+  .pos-order {
+    border-radius: 18px 18px 0 0;
+    padding-bottom: max(25px, env(safe-area-inset-bottom));
+  }
+
+  .pos-mode {
+    flex-wrap: wrap;
+    padding-left: max(17px, env(safe-area-inset-left));
+    padding-right: max(17px, env(safe-area-inset-right));
+  }
+
+  .pos-menu-heading,
+  .card-heading,
+  .summary-rows > div,
+  .account-total {
+    flex-wrap: wrap;
+    gap: 8px 12px;
+  }
+
+  .modal-backdrop {
+    padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  }
+
+  .customer-display {
+    padding-left: max(20px, env(safe-area-inset-left));
+    padding-right: max(20px, env(safe-area-inset-right));
+    padding-bottom: max(20px, env(safe-area-inset-bottom));
+  }
+}
+
+@media (min-width: 761px) and (max-width: 1024px) {
+  .pos-products {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .pos-grand-total,
+  .display-total,
+  .display-payment > div {
+    flex-wrap: wrap;
+  }
+
+  .date-controls,
+  .date-controls label {
+    flex-wrap: wrap;
+    max-width: 100%;
+  }
+}
+
+@media (max-width: 360px) {
+  .filter-bar .segmented {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+  }
+}
+
+@media (max-height: 500px) and (orientation: landscape) {
+  .display-layout {
+    align-items: start;
+  }
+
+  .display-coffee {
+    display: none;
+  }
+
+  .display-order {
+    min-height: 0;
+  }
+
+  .display-lines {
+    max-height: none;
+    overflow: visible;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar {
+    transition: none;
+  }
+}

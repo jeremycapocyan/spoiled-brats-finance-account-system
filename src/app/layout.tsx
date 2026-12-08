@@ -5,6 +5,7 @@ import "./brand.css";
 import "./install.css";
 import "./tabs.css";
 import "./operations.css";
+import "./responsive.css";
 export const metadata: Metadata = {
   title: "Spoiled Brats | Coffee & accounts",
   description: "Your daily coffee shop finances, inventory, and team hours in one place.",

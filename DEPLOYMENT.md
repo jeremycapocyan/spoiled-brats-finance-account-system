@@ -1,5 +1,11 @@
 # Deployment: new Supabase project + Vercel
 
+## Mobile orientation layout fix
+
+The responsive stylesheet keeps the POS order and checkout in document flow, uses drawer navigation through 1024px, wraps controls, and limits dialogs to the available viewport with safe-area padding. Tables retain horizontal scrolling within their own containers. This update requires no database migration or environment changes.
+
+Browser viewport checks covered 320×568, 390×844, 667×375, 844×390, 932×430, 768×1024, 1024×768 and 1366×768. Dashboard and POS had no page-level horizontal overflow. A fictional sample checkout completed after rotating the open payment dialog; payroll dialogs, the install guide and customer display were also checked. TypeScript and the production build pass. These are browser simulations, not physical Android/iPad installation tests. No live financial or employee records were changed.
+
 ## Operations and payroll upgrade
 
 Apply `supabase/migrations/202612040004_shop_operations.sql` **once, before deploying the operations update**. It adds empty operations records, private staff permissions, hashed employee sessions and protected expense records. It preserves existing finance, attendance, customer tabs and receipts; no fictional production records are inserted. The new UI requires this migration. Never re-run earlier migrations.
