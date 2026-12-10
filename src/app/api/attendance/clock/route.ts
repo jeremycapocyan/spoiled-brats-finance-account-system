@@ -1,5 +1,6 @@
 import { authorize, fail, jsonBody, serviceDb } from "@/lib/server";
 import { rateKey, validPin, verifyPin } from "@/lib/pin";
+import { validEmployeeCode } from "@/lib/employee-code";
 export async function POST(request: Request) {
   try {
     const body = await jsonBody(request, 4096);
@@ -12,8 +13,8 @@ export async function POST(request: Request) {
     } else {
       const secret = process.env.ATTENDANCE_RATE_LIMIT_SECRET;
       if (!secret || secret.length < 32) return fail(new Error("PIN clock is not configured. Use employee sign-in."), 503);
-      if (!validPin(body.pin) || typeof body.code !== "string" || !/^[A-Z0-9]{10}$/.test(body.code.toUpperCase())) throw new Error("Enter your employee code and six-digit PIN.");
-      const code = body.code.toUpperCase(); const ip = request.headers.get("x-vercel-forwarded-for")?.split(",")[0].trim() || "shared-unverified-network";
+      if (!validPin(body.pin) || !validEmployeeCode(body.code)) throw new Error("Enter your four-digit employee code and six-digit PIN.");
+      const code = body.code.trim().toUpperCase(); const ip = request.headers.get("x-vercel-forwarded-for")?.split(",")[0].trim() || "shared-unverified-network";
       const { data: reservation, error } = await db.rpc("shop_reserve_pin", { p_code: rateKey(secret, "code:" + code), p_ip: rateKey(secret, "ip:" + ip) });
       if (error) throw new Error("Clock is temporarily unavailable.");
       if (!reservation) return fail(new Error("Too many attempts. Wait 15 minutes or sign in to your employee account."), 429);

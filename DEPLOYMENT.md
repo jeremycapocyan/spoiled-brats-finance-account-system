@@ -1,5 +1,11 @@
 # Deployment: new Supabase project + Vercel
 
+## Four-digit employee codes
+
+Deploy the code-compatible application first, then apply `supabase/migrations/202612110005_employee_codes.sql` once to the coffee-shop database. This assigns unique four-digit numeric codes to existing employees and changes the default for new employees. Existing employee UUIDs, PIN hashes, attendance, payroll and permissions are preserved. Codes are identifiers; private PINs remain six digits and existing rate limits still apply. Old ten-character IDs are accepted by the application only for rolling-deployment compatibility; after migration, employees must use their new code from **Time tracker → Employees**. Refresh all POS and kiosk devices.
+
+Validation: all 58 tests, TypeScript and the production build pass, including code uniqueness, leading zeros, legacy-ID rollout validation, unchanged linked records, stable codes after employee edits, restricted allocator access and capacity exhaustion. No fictional employees or attendance should be inserted into production for verification.
+
 ## Mobile orientation layout fix
 
 The responsive stylesheet keeps the POS order and checkout in document flow, uses drawer navigation through 1024px, wraps controls, and limits dialogs to the available viewport with safe-area padding. Tables retain horizontal scrolling within their own containers. This update requires no database migration or environment changes.
