@@ -6,6 +6,8 @@ Deploy the code-compatible application first, then apply `supabase/migrations/20
 
 Validation: all 58 tests, TypeScript and the production build pass, including code uniqueness, leading zeros, legacy-ID rollout validation, unchanged linked records, stable codes after employee edits, restricted allocator access and capacity exhaustion. No fictional employees or attendance should be inserted into production for verification.
 
+Production verification on December 11, 2026: commit `3cd259a` reached Vercel Ready (`4YNU4i5KYSj3Ny5wJxrRcnhmhUy6`). Migration `202612110005_employee_codes.sql` was applied once to `spoiled-brats-db`. The existing employee was converted to four digits; the combined fingerprint of employee details excluding code, finance, operations/payroll, PIN records, attendance and permissions matched before and after. The authenticated employee register showed the new short code, and the live POS input showed a numeric keyboard hint and four-digit placeholder. No employees, PINs, attendance punches or financial transactions were created for verification.
+
 ## Mobile orientation layout fix
 
 The responsive stylesheet keeps the POS order and checkout in document flow, uses drawer navigation through 1024px, wraps controls, and limits dialogs to the available viewport with safe-area padding. Tables retain horizontal scrolling within their own containers. This update requires no database migration or environment changes.
